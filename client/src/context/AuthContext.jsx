@@ -11,6 +11,16 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // M2: if the account is banned while logged in, every request answers 403 { banned: true }.
+  // Clear the user so ProtectedRoute sends them back to the login page.
+  useEffect(() => {
+    const id = api.interceptors.response.use(undefined, (error) => {
+      if (error?.response?.status === 403 && error.response.data?.banned) setUser(null);
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(id);
+  }, []);
+
   // Restore an existing session on page load
   useEffect(() => {
     api.get('/auth/me')

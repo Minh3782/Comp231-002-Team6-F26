@@ -5,6 +5,12 @@ import { formatDateTime } from '../format';
 export const COMMENT_MAX = 2000;
 // Comments from other people appear without reloading: the thread is fetched again this often while the tab is visible
 export const REFRESH_MS = 10_000;
+const REASONS = [
+  { value: 'spam', label: 'Spam' },
+  { value: 'harassment', label: 'Harassment' },
+  { value: 'off-topic', label: 'Off-topic' },
+  { value: 'other', label: 'Other' },
+];
 
 // Text box + submit button used for new comments and for replies
 function CommentForm({ label, submitLabel, placeholder, onSubmit, onCancel, autoFocus }) {
@@ -47,8 +53,61 @@ function CommentForm({ label, submitLabel, placeholder, onSubmit, onCancel, auto
   );
 }
 
+// U8: choose a reason and submit a report for someone else's comment
+function ReportForm({ commentId, onDone, onCancel }) {
+  const name = useId();
+  const [reason, setReason] = useState('');
+  const [details, setDetails] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!reason) return setError('Select a reason before submitting the report.');
+    setBusy(true);
+    setError('');
+    try {
+      await api.post(`/comments/${encodeURIComponent(commentId)}/reports`, { reason, details: details.trim() });
+      onDone('Report sent. A moderator will review this comment.');
+    } catch (err) {
+      // Already reported by this user: show the server's message as the outcome
+      if (err.response?.status === 409) onDone(errorMessage(err));
+      else setError(errorMessage(err, 'Could not send the report. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="report-form" onSubmit={submit}>
+      <fieldset disabled={busy}>
+        <legend>Report comment</legend>
+        <div className="report-reasons">
+          {REASONS.map((r) => (
+            <label key={r.value} className="radio">
+              <input type="radio" name={name} value={r.value} checked={reason === r.value}
+                onChange={() => { setReason(r.value); setError(''); }} />
+              {r.label}
+            </label>
+          ))}
+        </div>
+        <label htmlFor={`${name}-details`} className="report-details-label">Details (optional)</label>
+        <textarea id={`${name}-details`} rows={2} maxLength={500} value={details}
+          onChange={(event) => setDetails(event.target.value)} />
+        {error && <p className="field-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="submit" className="btn btn-primary btn-sm">{busy ? 'Sending…' : 'Submit report'}</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
 function CommentItem({ comment, replies, depth, onReply, onVote, renderReplies }) {
   const [replying, setReplying] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [notice, setNotice] = useState('');
   const [voteError, setVoteError] = useState('');
   const [voting, setVoting] = useState(false);
 
@@ -95,13 +154,24 @@ function CommentItem({ comment, replies, depth, onReply, onVote, renderReplies }
               </p>
               <p className="comment-body">{comment.body}</p>
               <div className="comment-actions">
-                <button type="button" className="link-btn" onClick={() => setReplying((v) => !v)}>
+                <button type="button" className="link-btn" onClick={() => { setReplying((v) => !v); setReporting(false); }}>
                   Reply
                 </button>
+                {!comment.mine && !notice && (
+                  <button type="button" className="link-btn link-danger" onClick={() => { setReporting((v) => !v); setReplying(false); }}>
+                    Report
+                  </button>
+                )}
               </div>
             </>
           )}
           {voteError && <p className="field-error" role="alert">{voteError}</p>}
+          {notice && <p className="alert alert-success" role="status">{notice}</p>}
+          {reporting && (
+            <ReportForm commentId={comment.id}
+              onDone={(message) => { setReporting(false); setNotice(message); }}
+              onCancel={() => setReporting(false)} />
+          )}
           {replying && (
             <CommentForm label="Write a reply" placeholder="Write a reply…" submitLabel="Reply" autoFocus
               onSubmit={async (text) => { await onReply(text, comment.id); setReplying(false); }}
@@ -115,8 +185,8 @@ function CommentItem({ comment, replies, depth, onReply, onVote, renderReplies }
 }
 
 /**
- * Comments and replies for one post (U5 view, U6 comment / reply / vote).
- * Every logged-in account can comment, reply and vote; joining the community is not required.
+ * Comments and replies for one post (U5 view, U6 comment / reply / vote, U8 report).
+ * Every logged-in account can comment, reply, vote and report; joining the community is not required.
  */
 export default function CommentThread({ postId, postTitle }) {
   const [result, setResult] = useState(null);
