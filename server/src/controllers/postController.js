@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Comment from '../models/Comment.js';
 import Community from '../models/Community.js';
 import Discussion from '../models/Discussion.js';
 import Membership from '../models/Membership.js';
@@ -20,13 +21,14 @@ const isId = (value) => typeof value === 'string' && mongoose.isObjectIdOrHexStr
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
 // Only these fields are ever sent to the browser (author is populated with name only)
-const postView = (post, communityId) => ({
+const postView = (post, communityId, commentCount = 0) => ({
   id: post.id,
   title: post.title,
   body: post.body,
   author: post.author ? { id: post.author.id, name: post.author.name } : null,
   discussion: String(post.discussion),
   community: String(communityId),
+  commentCount,
   createdAt: post.createdAt,
   updatedAt: post.updatedAt,
 });
@@ -94,5 +96,15 @@ export async function listPosts(req, res) {
   }
 
   const posts = await Post.find(filter).sort(SORTS[sort]).limit(LIST_LIMIT).populate('author', 'name');
-  res.json(posts.map((post) => postView(post, community)));
+  res.json(await withCommentCounts(posts, community));
+}
+
+// U6: number of visible comments and replies on each post, shown on post cards
+async function withCommentCounts(posts, community) {
+  const counts = await Comment.aggregate([
+    { $match: { post: { $in: posts.map((p) => p._id) }, status: 'visible' } },
+    { $group: { _id: '$post', count: { $sum: 1 } } },
+  ]);
+  const byPost = new Map(counts.map((c) => [String(c._id), c.count]));
+  return posts.map((post) => postView(post, community, byPost.get(post.id) ?? 0));
 }

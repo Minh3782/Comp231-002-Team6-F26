@@ -1,6 +1,9 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app.js';
+import bcrypt from 'bcryptjs';
+import Comment from '../src/models/Comment.js';
+import CommentVote from '../src/models/CommentVote.js';
 import Community from '../src/models/Community.js';
 import Discussion from '../src/models/Discussion.js';
 import Membership from '../src/models/Membership.js';
@@ -36,7 +39,7 @@ export async function startTestDb() {
     uri = memoryServer.getUri('community_discussion_test');
   }
   await mongoose.connect(uri);
-  await Promise.all([User, Community, Discussion, Membership, Post].map((m) => m.init()));
+  await Promise.all(MODELS.map((m) => m.init()));
   await resetData();
   await seedDemoUsers();
 }
@@ -47,9 +50,26 @@ export async function stopTestDb() {
   await memoryServer?.stop();
 }
 
-// Clears everything except users, so every test starts from the same demo accounts
+const MODELS = [User, Community, Discussion, Membership, Post, Comment, CommentVote];
+const DEMO_EMAILS = Object.values(DEMO);
+
+// Clears everything except the demo accounts, so every test starts from the same state
 export async function resetData() {
-  await Promise.all([Community, Discussion, Membership, Post].map((m) => m.deleteMany({})));
+  await Promise.all(MODELS.filter((m) => m !== User).map((m) => m.deleteMany({})));
+  await User.deleteMany({ email: { $nin: DEMO_EMAILS } });
+  await User.updateMany({}, { failedLoginAttempts: 0, lockUntil: null });
+}
+
+// An extra account (password PASSWORD), for tests that need a second member
+export async function makeUser(name, email, role = 'user') {
+  return User.create({ name, email, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
+}
+
+export async function loginWith(email) {
+  const agent = request.agent(app);
+  const res = await agent.post('/api/auth/login').send({ email, password: PASSWORD });
+  if (res.status !== 200) throw new Error(`Login as ${email} failed with ${res.status}`);
+  return agent;
 }
 
 // A supertest agent keeps the session cookie, like a browser tab
@@ -69,3 +89,19 @@ export const makeCommunity = (overrides = {}) =>
 
 export const makeDiscussion = async (community, creator, overrides = {}) =>
   Discussion.create({ title: 'Intro thread', content: 'Say hello', community: community._id, creator: creator._id, ...overrides });
+
+// A community with one discussion and one post. Emma (user@demo.com) and Sam are members.
+export async function world() {
+  const community = await makeCommunity();
+  const emmaDoc = await demoUser('user');
+  const samDoc = await makeUser('Sam Member', 'sam@test.com');
+  const discussion = await makeDiscussion(community, emmaDoc);
+  const post = await Post.create({ title: 'Best lens?', body: '50mm or 85mm', author: emmaDoc._id, discussion: discussion._id });
+  const emma = await loginAs('user');
+  const sam = await loginWith('sam@test.com');
+  await emma.post(`/api/communities/${community.id}/membership`);
+  await sam.post(`/api/communities/${community.id}/membership`);
+  return { community, discussion, post, emma, sam, emmaDoc, samDoc };
+}
+
+export const commentsUrl = (post) => `/api/posts/${post.id}/comments`;

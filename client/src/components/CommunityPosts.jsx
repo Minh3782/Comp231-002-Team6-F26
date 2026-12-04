@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { errorMessage } from '../api';
+import { formatDateTime } from '../format';
 
-// U4: reload the selected community's published posts whenever this panel opens.
-export default function CommunityPosts({ communityId }) {
+/**
+ * Posts panel on the community page.
+ * U4: reloads the community's published posts whenever the panel opens.
+ * `createPostTo` (optional) shows a "Create post" link with this community preselected.
+ */
+export default function CommunityPosts({ communityId, createPostTo }) {
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
 
@@ -18,9 +23,7 @@ export default function CommunityPosts({ communityId }) {
           params: { communityId, sort: 'newest' },
         });
         if (!Array.isArray(data)) throw new Error('Invalid post list.');
-        if (!controller.signal.aborted) {
-          setResult({ communityId, retry, posts: data });
-        }
+        if (!controller.signal.aborted) setResult({ communityId, retry, posts: data });
       } catch (err) {
         if (!controller.signal.aborted) {
           setResult({ communityId, retry, error: errorMessage(err, 'Unable to load community posts.') });
@@ -36,9 +39,12 @@ export default function CommunityPosts({ communityId }) {
 
   return (
     <section className="panel panel-wide" aria-labelledby="community-posts-heading" aria-busy={!current}>
-      <div>
-        <h2 id="community-posts-heading">Posts</h2>
-        <p className="muted">Newest posts first.</p>
+      <div className="panel-head">
+        <div>
+          <h2 id="community-posts-heading">Posts</h2>
+          <p className="muted">Newest posts first.</p>
+        </div>
+        {createPostTo && <Link className="btn btn-primary btn-sm" to={createPostTo}>Create post</Link>}
       </div>
 
       {!current ? (
@@ -65,7 +71,10 @@ export default function CommunityPosts({ communityId }) {
               <p className="discussion-meta">
                 {post.author?.name || 'Unknown member'}
                 {post.createdAt && (
-                  <> &middot; <time dateTime={post.createdAt}>{new Date(post.createdAt).toLocaleDateString()}</time></>
+                  <> &middot; <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time></>
+                )}
+                {typeof post.commentCount === 'number' && (
+                  <> &middot; {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}</>
                 )}
               </p>
             </article>
