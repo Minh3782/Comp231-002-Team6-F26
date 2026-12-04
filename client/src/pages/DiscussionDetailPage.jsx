@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import api, { errorMessage } from '../api';
+import CommentThread from '../components/CommentThread';
+import { useAuth } from '../context/AuthContext';
+import { formatDateTime } from '../format';
 import '../styles/discussions.css';
+import '../styles/comments.css';
 
+// U5: author plus the date and time of day
 function Byline({ name, date }) {
   return (
     <p className="discussion-meta">
       {name || 'Unknown member'}
-      {date && (
-        <> &middot; <time dateTime={date}>{new Date(date).toLocaleDateString(undefined, {
-          year: 'numeric', month: 'short', day: 'numeric',
-        })}</time></>
-      )}
+      {date && <> &middot; <time dateTime={date}>{formatDateTime(date)}</time></>}
     </p>
   );
 }
@@ -34,6 +35,8 @@ function loadErrorMessage(error) {
 export default function DiscussionDetailPage() {
   const { discussionId } = useParams();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const { user } = useAuth();
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
 
@@ -50,7 +53,22 @@ export default function DiscussionDetailPage() {
         if (!discussion || typeof discussion.title !== 'string' || !Array.isArray(posts)) {
           throw new Error('Invalid discussion response.');
         }
-        if (!controller.signal.aborted) setResult({ discussionId, retry, discussion, posts });
+        // U4: only members see the Create post button (commenting and voting are open to every logged-in account)
+        if (controller.signal.aborted) return;
+        setResult({ discussionId, retry, discussion, posts, member: false });
+        if (user.role !== 'user') return;
+
+        // Membership only controls the Create post link; it must not block reading.
+        try {
+          const { data: membership } = await api.get(
+            `/communities/${encodeURIComponent(discussion.community)}/membership`, config,
+          );
+          if (!controller.signal.aborted && membership?.member) {
+            setResult({ discussionId, retry, discussion, posts, member: true });
+          }
+        } catch {
+          // Leave the link hidden when Membership cannot be confirmed.
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           setResult({ discussionId, retry, error: loadErrorMessage(err) });
@@ -61,7 +79,7 @@ export default function DiscussionDetailPage() {
 
     void loadDiscussion();
     return () => controller.abort();
-  }, [discussionId, retry]);
+  }, [discussionId, retry, user.role]);
 
   // A retry or a different discussion must not display an earlier response.
   const current = result?.discussionId === discussionId && result.retry === retry ? result : null;
@@ -87,6 +105,9 @@ export default function DiscussionDetailPage() {
             </button>
           </div>
         )}
+        {location.state?.notice && discussion && (
+          <p className="alert alert-success" role="status">{location.state.notice}</p>
+        )}
         {discussion && (
           <>
             <Byline name={discussion.creator?.name} date={discussion.createdAt} />
@@ -97,15 +118,25 @@ export default function DiscussionDetailPage() {
 
       {discussion && (
         <section className="panel panel-actions" aria-labelledby="discussion-posts-heading">
-          <h2 id="discussion-posts-heading">Posts</h2>
+          <div className="panel-head">
+            <h2 id="discussion-posts-heading">Posts</h2>
+            {/* U4: open the create-post form with this community and discussion preselected */}
+            {user.role === 'user' && current.member && (
+              <Link className="btn btn-primary btn-sm"
+                to={`/posts/new?${new URLSearchParams({ community: discussion.community, discussion: discussion._id })}`}>
+                Create post
+              </Link>
+            )}
+          </div>
           {current.posts.length === 0 ? (
             <div className="empty"><p>No posts yet in this discussion.</p></div>
           ) : (
             current.posts.map((post) => (
-              <article key={post.id} className="discussion-card">
+              <article key={post.id} className="post-card">
                 <h3>{post.title}</h3>
-                <p className="discussion-body">{post.body}</p>
                 <Byline name={post.author?.name} date={post.createdAt} />
+                <p className="discussion-body">{post.body}</p>
+                <CommentThread postId={post.id} postTitle={post.title} />
               </article>
             ))
           )}

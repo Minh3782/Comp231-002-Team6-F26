@@ -1,0 +1,62 @@
+/* ===== U5/U6: posts with comments, replies and votes on the discussion page ===== */
+.post-card {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+.post-card h3 { font-size: 1rem; overflow-wrap: anywhere; }
+.post-card + .post-card { margin-top: 1rem; }
+
+.comments {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.comments-heading { font-size: 0.9rem; }
+
+.comment-form { display: grid; gap: 0.5rem; }
+.comment-form textarea {
+  width: 100%; min-width: 0; font: inherit; padding: 0.6rem 0.75rem; resize: vertical;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text);
+}
+.comment-form textarea:focus {
+  outline: none; border-color: var(--green-600); box-shadow: 0 0 0 3px var(--green-100);
+}
+.comment-form textarea[aria-invalid='true'] { border-color: var(--red); }
+
+.comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.comment > .comment-list { margin-top: 0.6rem; padding-left: 1.5rem; border-left: 2px solid var(--green-100); }
+/* Deep reply chains stop indenting after three levels so text stays readable on phones */
+.comment.depth-3 > .comment-list { padding-left: 0; border-left: 0; }
+
+/* Vote column on the left, comment on the right */
+.comment-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.comment-main {
+  display: grid; gap: 0.35rem; min-width: 0;
+  padding: 0.65rem 0.8rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.comment-meta { font-size: 0.8rem; color: var(--muted); }
+.comment-meta strong { color: var(--green-700); }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.925rem; }
+.comment-removed { font-style: italic; color: var(--muted); font-size: 0.875rem; }
+.comment-actions { display: flex; gap: 1rem; }
+
+.vote { display: grid; justify-items: center; gap: 0.1rem; min-width: 2rem; }
+.vote-btn {
+  font: inherit; font-size: 0.8rem; line-height: 1; padding: 0.3rem 0.45rem; cursor: pointer;
+  color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+}
+.vote-btn:hover:not(:disabled) { border-color: var(--green-600); color: var(--green-700); }
+.vote-btn[aria-pressed='true'] { background: var(--green-600); border-color: var(--green-600); color: #fff; }
+.vote-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.vote-score { font-weight: 700; font-size: 0.875rem; }
+
+@media (max-width: 500px) {
+  .comment > .comment-list { padding-left: 0.75rem; }
+  .comment-row { gap: 0.5rem; }
+}
