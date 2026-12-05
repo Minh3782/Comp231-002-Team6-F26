@@ -103,23 +103,16 @@ export default function CommunityPosts({ communityId, createPostTo }) {
           </button>
         </div>
       ) : (
-        <div className="discussion-grid">
-          {current.posts.map((post) => (
-            <article key={post.id} className="discussion-card">
-              <h3>
-                <Link to={`/discussions/${encodeURIComponent(post.discussion)}?${new URLSearchParams({ community: communityId })}`}>
-                  {post.title}
-                </Link>
-              </h3>
-              <p className="discussion-body">{post.body}</p>
-              <p className="discussion-meta">
-                {post.author?.name || 'Unknown member'}
-                {post.createdAt && (
-                  <> &middot; <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time></>
-                )}
-                {typeof post.commentCount === 'number' && (
-                  <> &middot; {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}</>
-                )}
+        <>
+          {activeQuery && (
+            <h3 className="search-heading">Results for &lsquo;{activeQuery}&rsquo; ({current.posts.length})</h3>
+          )}
+          {current.posts.length === 0 ? (
+            <div className="empty">
+              <p>
+                {activeQuery
+                  ? `No posts found for '${activeQuery}'. Try different words.`
+                  : 'No posts have been published in this community yet.'}
               </p>
             </div>
           ) : (
