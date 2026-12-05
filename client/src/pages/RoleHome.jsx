@@ -25,10 +25,6 @@ const ROLES = {
       { title: 'Resolved reports', text: 'See past decisions and who made them.', to: '/moderator/reports?status=resolved' },
       { title: 'Community rules', text: 'Check the rules of each community you moderate.', to: '/communities' },
       { title: 'Discussions', text: 'Read discussions and their comments.', to: '/discussions' },
-      { title: 'Review reports', text: 'Handle comments members have reported.', to: '/moderator/reports' },
-      { title: 'Pending posts', text: 'Approve or reject posts waiting for review.' },
-      { title: 'Mute a member', text: 'Temporarily restrict members who break the rules.' },
-      { title: 'Community rules', text: 'Check the guidelines you enforce.' },
     ],
   },
   admin: {
