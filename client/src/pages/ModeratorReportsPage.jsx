@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api, { errorMessage } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { formatDateTime } from '../format';
@@ -22,7 +22,9 @@ const ACTIONS = {
 // Story M2: review reported comments and dismiss the report, remove the comment, or ban the author
 export default function ModeratorReportsPage() {
   const { user } = useAuth();
-  const [status, setStatus] = useState('open');
+  // ?status=resolved opens the Resolved tab (linked from the moderator home page)
+  const [searchParams] = useSearchParams();
+  const [status, setStatus] = useState(searchParams.get('status') === 'resolved' ? 'resolved' : 'open');
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
   const [selectedId, setSelectedId] = useState('');

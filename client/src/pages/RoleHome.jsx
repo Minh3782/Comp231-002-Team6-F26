@@ -4,23 +4,27 @@ import { ROLE_LABELS } from '../roles';
 
 /**
  * Home screen per role (rendered inside AppShell, which draws the header and menu).
- * Cards with `to` open a live page; the others describe features built in later stories.
+ * Every card opens a page that exists. Add a card here when a new page ships.
  */
 const ROLES = {
   user: {
     title: 'Your discussions',
     intro: 'Catch up on topics you follow and start new conversations.',
     actions: [
-      { title: 'Start a discussion', text: 'Ask a question or share an idea with the community.', to: '/discussions/new' },
-      { title: 'Browse topics', text: 'Find conversations by category or keyword.' },
-      { title: 'Saved threads', text: 'Come back to the discussions you bookmarked.' },
-      { title: 'Notifications', text: 'See replies and mentions in one place.' },
+      { title: 'Browse communities', text: 'Read community rules, join or leave, and search posts.', to: '/communities' },
+      { title: 'Start a discussion', text: 'Ask a question or share an idea with a community.', to: '/discussions/new' },
+      { title: 'Create a post', text: 'Publish a post in a discussion of a community you joined.', to: '/posts/new' },
+      { title: 'Read discussions', text: 'Open a discussion to read posts, comment, reply and vote.', to: '/discussions' },
     ],
   },
   moderator: {
     title: 'Moderation desk',
-    intro: 'Keep conversations respectful: review reports and flagged content.',
+    intro: 'Keep conversations respectful: review reported comments and the communities you look after.',
     actions: [
+      { title: 'Review reports', text: 'Dismiss reports, remove comments or ban users.', to: '/moderator/reports' },
+      { title: 'Resolved reports', text: 'See past decisions and who made them.', to: '/moderator/reports?status=resolved' },
+      { title: 'Community rules', text: 'Check the rules of each community you moderate.', to: '/communities' },
+      { title: 'Discussions', text: 'Read discussions and their comments.', to: '/discussions' },
       { title: 'Review reports', text: 'Handle comments members have reported.', to: '/moderator/reports' },
       { title: 'Pending posts', text: 'Approve or reject posts waiting for review.' },
       { title: 'Mute a member', text: 'Temporarily restrict members who break the rules.' },
@@ -29,12 +33,12 @@ const ROLES = {
   },
   admin: {
     title: 'Admin console',
-    intro: 'Manage accounts, roles and platform settings.',
+    intro: 'Manage communities, moderators and reported content.',
     actions: [
-      { title: 'Manage users', text: 'Search, suspend or remove accounts.' },
-      { title: 'Assign roles', text: 'Promote members to moderator or admin.' },
-      { title: 'Categories', text: 'Create and organise discussion categories.' },
-      { title: 'Platform settings', text: 'Configure security and email options.' },
+      { title: 'Manage communities', text: 'Create or delete communities.', to: '/admin/communities' },
+      { title: 'Assign moderators', text: 'Choose who moderates each community.', to: '/admin/communities' },
+      { title: 'Review reports', text: 'Handle reported comments in every community.', to: '/moderator/reports' },
+      { title: 'Discussions', text: 'Read discussions and their comments.', to: '/discussions' },
     ],
   },
 };
@@ -55,19 +59,12 @@ export default function RoleHome({ role }) {
       <section className="panel panel-actions" aria-labelledby="qa-title">
         <h2 id="qa-title">{cfg.title}</h2>
         <div className="action-grid">
-          {cfg.actions.map((a) =>
-            a.to ? (
-              <Link key={a.title} to={a.to} className="action-card action-link">
-                <h3>{a.title}</h3>
-                <p className="muted">{a.text}</p>
-              </Link>
-            ) : (
-              <article key={a.title} className="action-card">
-                <h3>{a.title}</h3>
-                <p className="muted">{a.text}</p>
-              </article>
-            ),
-          )}
+          {cfg.actions.map((a) => (
+            <Link key={a.title} to={a.to} className="action-card action-link">
+              <h3>{a.title}</h3>
+              <p className="muted">{a.text}</p>
+            </Link>
+          ))}
         </div>
       </section>
 

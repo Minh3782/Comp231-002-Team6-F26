@@ -52,18 +52,17 @@ export default function CreatePostPage() {
 
     // Only a community or discussion the user can post in is preselected; anything else is left for the user to pick
     function preselect(list) {
+      if (!requestedCommunity && !requestedDiscussion) return;
       const discussion = list.find((item) => item.id === requestedDiscussion);
-      const communityId = requestedCommunity
-        ? list.find((item) => item.community.id === requestedCommunity)?.community.id || ''
-        : discussion?.community.id || '';
-      setPreselectNotice('');
-      setCommunityId(communityId);
-      setDiscussionId('');
-      if (discussion && discussion.community.id === communityId) {
+      const communityId = discussion?.community.id
+        || list.find((item) => item.community.id === requestedCommunity)?.community.id || '';
+      if (discussion && (!requestedCommunity || requestedCommunity === communityId)) {
+        setCommunityId(communityId);
         setDiscussionId(discussion.id);
       } else if (communityId) {
+        setCommunityId(communityId);
         if (requestedDiscussion) setPreselectNotice('That discussion is not available. Select a discussion from the list.');
-      } else if (requestedCommunity || requestedDiscussion) {
+      } else {
         setPreselectNotice('You can only post in communities you have joined. Join the community first, then try again.');
       }
     }

@@ -59,3 +59,24 @@
 @media (max-width: 500px) {
   .head-actions { grid-auto-flow: row; justify-items: start; }
 }
+
+/* ===== U2: search posts in a community ===== */
+.post-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  max-width: 640px;
+}
+.post-search input {
+  min-width: 0; width: 100%; font: inherit; padding: 0.55rem 0.8rem;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text);
+}
+.post-search input:focus { outline: none; border-color: var(--green-600); box-shadow: 0 0 0 3px var(--green-100); }
+.post-search input[aria-invalid='true'] { border-color: var(--red); }
+.search-heading { font-size: 0.95rem; }
+
+@media (max-width: 500px) {
+  .post-search { grid-template-columns: 1fr auto; }
+  .post-search input { grid-column: 1 / -1; }
+}

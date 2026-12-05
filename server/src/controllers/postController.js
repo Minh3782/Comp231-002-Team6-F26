@@ -9,6 +9,7 @@ import { httpError } from '../utils/httpError.js';
 export const TITLE_MAX = 200;
 export const BODY_MAX = 10000;
 const LIST_LIMIT = 100; // no paging yet; add ?page= when lists grow
+export const SEARCH_MAX = 100;
 
 // U5: posts are ordered by when they were published, never by views.
 // _id breaks ties so posts saved in the same millisecond keep a stable order.
@@ -107,4 +108,32 @@ async function withCommentCounts(posts, community) {
   ]);
   const byPost = new Map(counts.map((c) => [String(c._id), c.count]));
   return posts.map((post) => postView(post, community, byPost.get(post.id) ?? 0));
+}
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// GET /api/posts/search?communityId=...&q=...   (story U2)
+// Case-insensitive match on post title or content, only inside the selected community, newest first.
+export async function searchPosts(req, res) {
+  const { communityId } = req.query;
+  const q = text(req.query.q);
+
+  const fields = {};
+  if (!communityId) fields.communityId = 'Select a community to search in.';
+  else if (!isId(communityId)) fields.communityId = 'Invalid community ID.';
+  if (!q) fields.q = 'Enter words to search for.';
+  else if (q.length > SEARCH_MAX) fields.q = `Search text must be ${SEARCH_MAX} characters or fewer.`;
+  if (Object.keys(fields).length) throw httpError(400, Object.values(fields)[0], { fields });
+
+  if (!(await Community.exists({ _id: communityId }))) throw httpError(404, 'Community not found.');
+  const discussionIds = await Discussion.find({ community: communityId }).distinct('_id');
+  const pattern = new RegExp(escapeRegex(q), 'i');
+  const posts = await Post.find({
+    discussion: { $in: discussionIds },
+    $or: [{ title: pattern }, { body: pattern }],
+  })
+    .sort(SORTS.newest)
+    .limit(LIST_LIMIT)
+    .populate('author', 'name');
+  res.json(await withCommentCounts(posts, communityId));
 }
