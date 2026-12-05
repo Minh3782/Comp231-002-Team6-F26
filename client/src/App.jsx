@@ -13,6 +13,7 @@ import RoleHome from './pages/RoleHome';
 import DiscussionDetailPage from './pages/DiscussionDetailPage';
 import DiscussionsPage from './pages/DiscussionsPage';
 import NewDiscussionPage from './pages/NewDiscussionPage';
+import ModeratorReportsPage from './pages/ModeratorReportsPage';
 
 export default function App() {
   return (
@@ -34,6 +35,10 @@ export default function App() {
           </Route>
           <Route element={<ProtectedRoute roles={['moderator']} />}>
             <Route path="/moderator" element={<RoleHome role="moderator" />} />
+          </Route>
+          {/* M2: moderators see reports for their communities, administrators see all */}
+          <Route element={<ProtectedRoute roles={['moderator', 'admin']} />}>
+            <Route path="/moderator/reports" element={<ModeratorReportsPage />} />
           </Route>
           <Route element={<ProtectedRoute roles={['admin']} />}>
             <Route path="/admin" element={<RoleHome role="admin" />} />

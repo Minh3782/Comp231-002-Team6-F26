@@ -3,9 +3,11 @@ import Comment from '../models/Comment.js';
 import CommentVote from '../models/CommentVote.js';
 import Discussion from '../models/Discussion.js';
 import Post from '../models/Post.js';
+import Report, { REPORT_REASONS } from '../models/Report.js';
 import { httpError } from '../utils/httpError.js';
 
 export const COMMENT_MAX = 2000;
+export const REPORT_DETAILS_MAX = 500;
 
 const isId = (value) => typeof value === 'string' && mongoose.isObjectIdOrHexString(value);
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -140,5 +142,29 @@ async function setVote(key, value) {
     // Two clicks at the same moment: the unique index rejects the second insert; apply it as an update
     if (err.code !== 11000) throw err;
     await CommentVote.updateOne(key, { $set: { value } });
+  }
+}
+
+// POST /api/comments/:commentId/reports { reason, details? } -> 201 (story U8)
+export async function reportComment(req, res) {
+  const reason = text(req.body?.reason);
+  const details = text(req.body?.details);
+
+  const fields = {};
+  if (!reason) fields.reason = 'Select a reason.';
+  else if (!REPORT_REASONS.includes(reason)) fields.reason = `Reason must be one of: ${REPORT_REASONS.join(', ')}.`;
+  if (details.length > REPORT_DETAILS_MAX) fields.details = `Details must be ${REPORT_DETAILS_MAX} characters or fewer.`;
+  if (Object.keys(fields).length) throw httpError(400, Object.values(fields)[0], { fields });
+
+  const { comment, community } = await findCommentWithCommunity(req.params.commentId);
+  if (comment.status === 'removed') throw httpError(409, 'This comment has already been removed.');
+  if (comment.author.equals(req.user._id)) throw httpError(400, 'You cannot report your own comment.');
+
+  try {
+    const report = await Report.create({ comment: comment._id, reporter: req.user._id, reason, details, community });
+    res.status(201).json({ id: report.id, comment: String(comment._id), reason, details, status: report.status });
+  } catch (err) {
+    if (err.code === 11000) throw httpError(409, 'You have already reported this comment. A moderator will review it.');
+    throw err;
   }
 }

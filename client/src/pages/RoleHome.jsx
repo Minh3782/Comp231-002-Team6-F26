@@ -21,7 +21,7 @@ const ROLES = {
     title: 'Moderation desk',
     intro: 'Keep conversations respectful: review reports and flagged content.',
     actions: [
-      { title: 'Review reports', text: 'Handle posts and comments members have reported.' },
+      { title: 'Review reports', text: 'Handle comments members have reported.', to: '/moderator/reports' },
       { title: 'Pending posts', text: 'Approve or reject posts waiting for review.' },
       { title: 'Mute a member', text: 'Temporarily restrict members who break the rules.' },
       { title: 'Community rules', text: 'Check the guidelines you enforce.' },

@@ -8,6 +8,7 @@ import Community from '../src/models/Community.js';
 import Discussion from '../src/models/Discussion.js';
 import Membership from '../src/models/Membership.js';
 import Post from '../src/models/Post.js';
+import Report from '../src/models/Report.js';
 import User from '../src/models/User.js';
 import { seedDemoUsers } from '../src/data/userStore.js';
 
@@ -50,17 +51,19 @@ export async function stopTestDb() {
   await memoryServer?.stop();
 }
 
-const MODELS = [User, Community, Discussion, Membership, Post, Comment, CommentVote];
+const MODELS = [User, Community, Discussion, Membership, Post, Comment, CommentVote, Report];
 const DEMO_EMAILS = Object.values(DEMO);
 
 // Clears everything except the demo accounts, so every test starts from the same state
 export async function resetData() {
   await Promise.all(MODELS.filter((m) => m !== User).map((m) => m.deleteMany({})));
   await User.deleteMany({ email: { $nin: DEMO_EMAILS } });
-  await User.updateMany({}, { failedLoginAttempts: 0, lockUntil: null });
+  await User.updateMany({}, { banned: false, bannedAt: null, bannedBy: null, failedLoginAttempts: 0, lockUntil: null });
+  // Some tests remove a demo account's role, so put each one back
+  await Promise.all(Object.entries(DEMO).map(([role, email]) => User.updateOne({ email }, { role })));
 }
 
-// An extra account (password PASSWORD), for tests that need a second member
+// An extra account (password PASSWORD), for tests that need a second member or someone to ban
 export async function makeUser(name, email, role = 'user') {
   return User.create({ name, email, role, passwordHash: await bcrypt.hash(PASSWORD, 4) });
 }

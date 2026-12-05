@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import * as Users from '../data/userStore.js';
 import { sendMail } from '../utils/mailer.js';
+import { BANNED_MESSAGE } from '../middleware/auth.js';
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_MINUTES = 5;
@@ -83,6 +84,8 @@ export async function login(req, res) {
   }
 
   await Users.updateUser(user.id, { failedLoginAttempts: 0, lockUntil: null });
+  // M2: checked after the password, so the ban is not revealed to someone guessing
+  if (user.banned) throw httpError(403, BANNED_MESSAGE, { banned: true });
 
   // New session id on login (prevents session fixation)
   await new Promise((resolve, reject) => req.session.regenerate((err) => (err ? reject(err) : resolve())));
@@ -107,7 +110,7 @@ export async function logout(req, res) {
 // GET /api/auth/me
 export async function me(req, res) {
   const user = req.session?.userId && (await Users.findById(req.session.userId));
-  if (!user) throw httpError(401, 'Not logged in.');
+  if (!user || user.banned) throw httpError(401, 'Not logged in.');
   res.json({ user: publicUser(user) });
 }
 

@@ -29,8 +29,13 @@ const userSchema = new mongoose.Schema({
 
   // Password reset (sha256 of the emailed token)
   resetTokenHash: { type: String, default: null },
-  resetTokenExpires: { type: Date, default: null }
-}, { 
+  resetTokenExpires: { type: Date, default: null },
+
+  // M2: account ban set by a moderator when resolving a report. Banned accounts cannot log in or use the API.
+  banned: { type: Boolean, default: false },
+  bannedAt: { type: Date, default: null },
+  bannedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null }
+}, {
   timestamps: true // Auto-generate createdAt and updatedAt fields
 });
 
