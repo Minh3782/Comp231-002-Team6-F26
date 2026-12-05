@@ -147,3 +147,38 @@ describe('U6 Participate in comments', () => {
     expect(res.body.author.name).toBe('Sam Member');
   });
 });
+
+describe('U6 comment visibility and access regressions', () => {
+  it('counts visible replies only on their own post', async () => {
+    const { post, emma, emmaDoc, discussion } = await world();
+    const parent = await Comment.create({ post: post.id, author: emmaDoc.id, body: 'Parent' });
+    await Comment.create({ post: post.id, author: emmaDoc.id, body: 'Reply', parent: parent.id });
+    await Comment.updateOne({ _id: parent.id }, { status: 'removed' });
+    const other = await Post.create({ title: 'Other', body: 'Body', author: emmaDoc.id, discussion: discussion.id });
+    const list = await emma.get('/api/posts').query({ discussionId: discussion.id });
+
+    expect(list.status).toBe(200);
+    expect(list.body.find((item) => item.id === post.id).commentCount).toBe(1);
+    expect(list.body.find((item) => item.id === other.id).commentCount).toBe(0);
+  });
+
+  it('redacts a removed comment and rejects new replies and votes on it', async () => {
+    const { post, emma, emmaDoc } = await world();
+    const comment = await Comment.create({ post: post.id, author: emmaDoc.id, body: 'Removed body', status: 'removed' });
+
+    const list = await emma.get(commentsUrl(post));
+    expect(list.body[0]).toMatchObject({ id: comment.id, body: '', author: null, removed: true });
+    expect((await emma.post(commentsUrl(post)).send({ body: 'Reply', parentId: comment.id })).status).toBe(400);
+    expect((await emma.put(`/api/comments/${comment.id}/vote`).send({ value: 1 })).status).toBe(409);
+    expect(await CommentVote.countDocuments()).toBe(0);
+  });
+
+  it('rejects guest votes without changing the score', async () => {
+    const { post, emma, emmaDoc } = await world();
+    const comment = await Comment.create({ post: post.id, author: emmaDoc.id, body: 'Comment' });
+
+    expect((await anonymous().put(`/api/comments/${comment.id}/vote`).send({ value: 1 })).status).toBe(401);
+    const list = await emma.get(commentsUrl(post));
+    expect(list.body[0]).toMatchObject({ id: comment.id, score: 0, myVote: 0 });
+  });
+});

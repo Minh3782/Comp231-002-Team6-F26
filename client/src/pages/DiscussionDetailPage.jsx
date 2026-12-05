@@ -54,11 +54,20 @@ export default function DiscussionDetailPage() {
           throw new Error('Invalid discussion response.');
         }
         // U4: only members see the Create post button (commenting and voting are open to every logged-in account)
-        const { data: membership } = await api.get(
-          `/communities/${encodeURIComponent(discussion.community)}/membership`, config,
-        );
-        if (!controller.signal.aborted) {
-          setResult({ discussionId, retry, discussion, posts, member: Boolean(membership?.member) });
+        if (controller.signal.aborted) return;
+        setResult({ discussionId, retry, discussion, posts, member: false });
+        if (user.role !== 'user') return;
+
+        // Membership only controls the Create post link; it must not block reading.
+        try {
+          const { data: membership } = await api.get(
+            `/communities/${encodeURIComponent(discussion.community)}/membership`, config,
+          );
+          if (!controller.signal.aborted && membership?.member) {
+            setResult({ discussionId, retry, discussion, posts, member: true });
+          }
+        } catch {
+          // Leave the link hidden when Membership cannot be confirmed.
         }
       } catch (err) {
         if (!controller.signal.aborted) {
@@ -70,7 +79,7 @@ export default function DiscussionDetailPage() {
 
     void loadDiscussion();
     return () => controller.abort();
-  }, [discussionId, retry]);
+  }, [discussionId, retry, user.role]);
 
   // A retry or a different discussion must not display an earlier response.
   const current = result?.discussionId === discussionId && result.retry === retry ? result : null;
