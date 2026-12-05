@@ -3,15 +3,16 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import api, { errorMessage } from '../api';
 import JoinLeaveButton from '../components/JoinLeaveButton';
 import CommunityPosts from '../components/CommunityPosts';
+import { useAuth } from '../context/AuthContext';
+import { formatDateTime } from '../format';
 import '../styles/discussions.css';
 import '../styles/communities.css';
 
-const formatDate = (value) =>
-  value ? new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
 
 // Story U1: one community with its rules, discussions and a Join / Leave button
 export default function CommunityPage() {
   const { communityId } = useParams();
+  const { user } = useAuth();
   const location = useLocation();
   const [result, setResult] = useState(null);
   const [member, setMember] = useState(false);
@@ -119,14 +120,20 @@ export default function CommunityPage() {
                     <p className="muted discussion-excerpt">{d.content}</p>
                     <p className="discussion-meta">
                       {d.creator?.name || 'Unknown member'}
-                      {d.createdAt && <> &middot; {formatDate(d.createdAt)}</>}
+                      {d.createdAt && <> &middot; <time dateTime={d.createdAt}>{formatDateTime(d.createdAt)}</time></>}
                     </p>
                   </article>
                 ))}
               </div>
             )}
           </section>
-          <CommunityPosts communityId={community._id} />
+          <CommunityPosts
+            communityId={community._id}
+            // U4: members (user role) can open the create-post form with this community preselected
+            createPostTo={user.role === 'user' && member
+              ? `/posts/new?${new URLSearchParams({ community: community._id })}`
+              : undefined}
+          />
         </>
       )}
     </>

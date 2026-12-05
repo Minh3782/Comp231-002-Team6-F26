@@ -34,8 +34,10 @@ The Vite dev server forwards `/api/*` to the Express server, so the browser sees
 | `npm run dev` | Run API and frontend together |
 | `npm run server` / `npm run client` | Run just one of them |
 | `npm run build` | Production build of the frontend (`client/dist`) |
-| `npm test --prefix server` | Run the API acceptance tests (vitest, see [Tests](#tests)) |
+| `npm test` | Run the API tests, then the frontend tests (see [Tests](#tests)) |
+| `npm test --prefix server` / `npm test --prefix client` | Run just one of them |
 | `npm run lint --prefix client` | Lint the frontend (oxlint) |
+| `npm run seed:sample --prefix server` | Add sample data: 5 communities with rules and moderators, 10 extra accounts, discussions, posts, comments with replies, votes and reports (see [Sample data](#sample-data)) |
 | `npm run seed:discussions --prefix server` | Add a "Test Community" with 3 test discussions (safe to re-run) |
 
 ## Project status
@@ -47,8 +49,17 @@ Iteration 1 stories:
 | A1 Manage communities and moderators (`/admin/communities`) | Done |
 | U1 Browse and join communities | Done (`/communities`, `/communities/:communityId`: rules, discussions, posts, Join/Leave) |
 | U3 Start a discussion (`/discussions`, `/discussions/new`) | Done |
-| U4 Create a post | Done (`/posts/new`, member role only; published posts appear on the community page) |
-| U5 View a discussion | Done (`/discussions/:discussionId`: posts newest first, error messages with Retry) |
+| U4 Create a post | Done (`/posts/new`, member role only; community and discussion preselected when opened from their pages; published posts appear on the community page) |
+| U5 View a discussion | Done (`/discussions/:discussionId`: posts newest first with author, date and time, comments under each post, error messages with Retry) |
+
+Iteration 2 stories:
+
+| Story | Status |
+|---|---|
+| U6 Participate in comments | Done: comment on a post, reply to a comment, upvote/downvote (one vote per user; click again to take it back). Scores start at 0 and never go below 0: a downvote that would make the score negative is refused and its arrow is disabled. The thread refreshes every 10 seconds (and when you return to the tab), so other people's new comments appear without reloading. Every logged-in account, no need to join the community |
+| U8 Report a comment | Done: Report on someone else's comment, choose Spam / Harassment / Off-topic / Other, optional details |
+| M2 Resolve a content report | Done (`/moderator/reports`): open and resolved tabs; dismiss, remove comment, or ban user (with confirmation). Moderators see their own communities, administrators see all. Moderators and administrators are not banned: on their comments the screen offers "Remove role" instead, then the ban |
+| U2 Search previous posts | Done: search box in the Posts panel of the community page (title or content, case-insensitive) |
 
 Platform:
 
@@ -57,16 +68,37 @@ Platform:
 | User database | Done (MongoDB) |
 | Shared app layout and menu (`AppShell`) | Done. Menu items for pages not built yet are greyed out |
 | Session storage | **Not done**: express-session MemoryStore, so everyone is logged out when the server restarts. See `TODO(database)` in `server/src/app.js` and handover guide step 5.5 |
-| Automated tests | API acceptance tests for C1, A1, U1, U3, U4 and U5 (40 tests). No frontend tests in the repo yet |
+| Automated tests | API acceptance tests for every Iteration 1 and 2 story (61 tests) and frontend page tests (29 tests) |
 
 ## Tests
 ```bash
-npm test --prefix server
+npm test                    # both suites
+npm test --prefix server    # API acceptance tests
+npm test --prefix client    # frontend tests
 ```
 
-The tests use a temporary in-memory MongoDB, so they never touch the database in `server/.env`. The first run downloads a MongoDB binary and takes longer. To use your own database instead, set `TEST_MONGO_URI`; its database name must contain `test`, because **the tests delete that database when they finish**.
+**Frontend tests** (`client/tests/`, vitest + jsdom + Testing Library) render the pages with the API mocked, so they need no server or database. They cover the create-post preselection, timestamps with time, the offline error and Retry on a discussion, comments/replies/votes, reporting, search and the moderator report screen. Run them with `npm test --prefix client`.
+
+**API tests** (`server/tests/`): the tests use a temporary in-memory MongoDB, so they never touch the database in `server/.env`. The first run downloads a MongoDB binary and takes longer. To use your own database instead, set `TEST_MONGO_URI`; its database name must contain `test`, because **the tests delete that database when they finish**.
 
 `vite` is listed in the server's devDependencies because vitest needs it. Keep it there: without it, `npm install` can drop vitest's native packages from `package-lock.json`, and the tests fail with "Cannot find native binding".
+
+## Sample data
+```bash
+npm run seed:sample --prefix server            # local database (localhost / 127.0.0.1)
+npm run seed:sample --prefix server -- --yes   # any other database, e.g. the team's Atlas
+```
+Adds to the database in `MONGO_URI`. Without `--yes` it will not write to a database that is not on your machine, so nobody fills the shared Atlas database by accident. Safe to run again: it only creates what is missing and never deletes or changes data.
+
+| What | Details |
+|---|---|
+| Communities | Photography, Gaming, Cooking, Study Group, Music, each with a description and rules |
+| Moderators | Mark Moderator (Photography, Study Group), Alex Moreno (Gaming, Cooking), Nina Okafor (Cooking, Study Group); Music has none |
+| Accounts | lena@, omar@, priya@, jordan@, mei@, carlos@, trollx@, spam@sample.com (users), alex.mod@, nina.mod@sample.com (moderators); password `Password123!` |
+| Content | 8 discussions, 12 posts, 18 comments and replies, 21 votes, spread over the last three weeks |
+| Reports | 4 open (spam and harassment in Photography and Gaming), 2 resolved (one comment removed, one dismissed) |
+
+Emma (user@demo.com) has joined Photography, Cooking and Study Group, so she can post there straight away, and can try Join on Gaming and Music. The data follows the app rules: post authors are members, scores are never below 0, and every report points at a real comment (checked by `server/tests/sample-data.test.js`).
 
 ## Log in (story C1)
 Demo accounts, created when the server starts if they do not exist yet:
@@ -90,9 +122,9 @@ server/
     server.js / app.js  entry point + Express app (sessions, routes, errors)
     config/db.js        MongoDB connection (server stops if it fails)
     data/userStore.js   user lookups used by auth + demo account seeding
-    models/             User, Community, Membership, Discussion, Post
-    controllers/        auth, adminCommunity, community, discussion, membership, post
-    routes/             Express routers (auth, admin, communities, discussions, posts)
+    models/             User, Community, Membership, Discussion, Post, Comment, CommentVote, Report
+    controllers/        auth, adminCommunity, community, discussion, membership, post, comment, moderator
+    routes/             Express routers (auth, admin, communities, discussions, posts, comments, moderator)
     middleware/         error handling, requireAuth (loads req.user) / requireRole
     utils/              httpError (status + message), mailer (SMTP or console)
   tests/                API acceptance tests per story + shared helpers
@@ -102,19 +134,21 @@ client/src/
   api.js              axios instance + errorMessage()
   roles.js            role display names
   context/            AuthContext (current user, login, logout, ROLE_HOME)
-  components/         AppShell (header + menu), AuthLayout, CommunityPosts, Field,
-                      JoinLeaveButton, Logo, ProtectedRoute
+  format.js           formatDateTime (date + time of day, viewer's locale)
+  components/         AppShell (header + menu), AuthLayout, CommentThread, CommunityPosts,
+                      Field, JoinLeaveButton, Logo, ProtectedRoute
   pages/              Login, Register, ForgotPassword, ResetPassword, RoleHome,
                       AdminCommunities, Communities, Community, CreatePost,
-                      Discussions, DiscussionDetail, NewDiscussion
+                      Discussions, DiscussionDetail, NewDiscussion, ModeratorReports
   styles/             auth, shell, admin-communities, communities, create-post,
-                      discussions (CSS Grid, responsive)
+                      discussions, comments, moderator-reports (CSS Grid, responsive)
+client/tests/         frontend tests (vitest + jsdom), mocks.js holds the API mock
 docs/
   Developer_Handover_Guide.docx
 ```
 
 ## Design
-Minimal, light mode, green theme. Colours, radius and spacing are tokens at the top of `client/src/index.css`. Layouts use CSS Grid with breakpoints at 1000px, 800px and 500px. Every logged-in page renders inside `AppShell`, which draws the header and the role menu; add new pages to its `NAV` list. The logo (two speech bubbles) is in `client/src/components/Logo.jsx` and `client/public/favicon.svg`.
+Minimal, light mode, green theme. Colours, radius and spacing are tokens at the top of `client/src/index.css`. Layouts use CSS Grid with breakpoints at 1000px, 800px and 500px. Every logged-in page renders inside `AppShell`, which draws the header and the role menu; add new pages to its `NAV` list. Each role's home page (`RoleHome.jsx`) shows four cards, and every card links to a page that exists. The logo (two speech bubbles) is in `client/src/components/Logo.jsx` and `client/public/favicon.svg`.
 
 ## API
 All routes except auth and health require a logged-in session (401 otherwise). Invalid IDs return 400, unknown IDs 404.
@@ -162,8 +196,31 @@ All routes except auth and health require a logged-in session (401 otherwise). I
 |---|---|---|
 | POST | /api/posts | Publish a post; **must be a member of the community** (else 403). `{ title, body, discussionId, communityId? }` → 201 post. 400 with `fields` (per-field messages) if title/body/discussion is missing or invalid, or the discussion is not in `communityId`. Title max 200, body max 10000 characters. Author is always the logged-in user. |
 | GET | /api/posts | List posts by timestamp. `?discussionId=` or `?communityId=` (exactly one), `&sort=newest` (default) or `oldest`. Returns up to 100 posts. |
+| GET | /api/posts/search | U2. `?communityId=&q=` → posts in that community whose title or content contains `q` (case-insensitive, plain text), newest first. 400 if `q` is empty or over 100 characters, or `communityId` is missing. |
 
-Post shape: `{ id, title, body, author: { id, name }, discussion, community, createdAt, updatedAt }`.
+Post shape: `{ id, title, body, author: { id, name }, discussion, community, commentCount, createdAt, updatedAt }`. `commentCount` counts visible (not removed) comments and replies.
+
+**Comments, votes and reports (U6, U8)**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | /api/posts/:postId/comments | All comments and replies on a post, oldest first. Any signed-in user. |
+| POST | /api/posts/:postId/comments | `{ body, parentId? }` → 201. `parentId` makes it a reply (must be on the same post, not removed). Any logged-in account (joining the community is not required). Body max 2000 characters. |
+| PUT | /api/comments/:commentId/vote | `{ value: 1 \| -1 \| 0 }` → `{ id, score, myVote }`. One vote per user per comment; 0 takes it back. Any logged-in account; 409 on a removed comment, and 409 for a downvote that would take the score below 0. The score returned is never below 0. |
+| POST | /api/comments/:commentId/reports | `{ reason: spam \| harassment \| off-topic \| other, details? }` → 201. 400 without a valid reason or on your own comment, 409 if you already have an open report on it or it was removed. Any signed-in user. |
+
+Comment shape: `{ id, post, parent, body, removed, author: { id, name }, mine, score, myVote, createdAt }`. A removed comment keeps its place in the thread with `body: ''` and `author: null`.
+
+**Moderation (M2, moderators and administrators; 403 for users)**
+
+| Method | Path | Description |
+|---|---|---|
+| GET | /api/moderator/reports | `?status=open` (default, oldest first) or `resolved` (newest first). Moderators get reports from the communities they moderate, administrators get all. |
+| GET | /api/moderator/reports/:reportId | One report (403 if it is in a community you do not moderate). |
+| POST | /api/moderator/reports/:reportId/resolve | `{ action: dismiss \| remove_comment \| ban_user }`. 409 if already resolved. `remove_comment` and `ban_user` remove the comment and resolve every other open report on it. `ban_user` also bans the author (user accounts only; 400 for moderators/admins, remove their role first). |
+| DELETE | /api/moderator/users/:userId/role | Moderators and administrators remove each other's role: the account becomes a regular user at once, and a former moderator is removed from every community it moderated. 400 for your own role or an account that is already a user, 409 for the last administrator. |
+
+**Banned accounts**: a banned user cannot log in (403 "This account has been banned.", shown only after a correct password) and any open session stops working at once (every request answers 403 and the app returns to the login page).
 
 ## Contributing
 Work on a feature branch and open a pull request into `main`:
@@ -175,4 +232,4 @@ git checkout -b feature/<short-name>
 git push -u origin feature/<short-name>
 ```
 
-Before opening the pull request, run the linter and `npm test --prefix server`, and re-check the login acceptance tests (handover guide, Section 9). Add any new setting to `server/.env.example` with a dummy value.
+Before opening the pull request, run the linter and `npm test`, and re-check the login acceptance tests (handover guide, Section 9). Add any new setting to `server/.env.example` with a dummy value.

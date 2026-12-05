@@ -6,6 +6,8 @@ import postRoutes from './routes/postRoutes.js';
 import adminCommunityRoutes from './routes/adminCommunityRoutes.js';
 import communityRoutes from './routes/communityRoutes.js';
 import authRoutes from './routes/authRoutes.js';
+import commentRoutes from './routes/commentRoutes.js';
+import moderatorRoutes from './routes/moderatorRoutes.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -37,6 +39,8 @@ app.use('/api/posts', postRoutes);
 app.use('/api/discussions', discussionRoutes);
 app.use('/api/communities', communityRoutes);
 app.use('/api/admin', adminCommunityRoutes);
+app.use('/api/comments', commentRoutes);
+app.use('/api/moderator', moderatorRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

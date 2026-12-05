@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api, { errorMessage } from '../api';
 import Field from '../components/Field';
 import '../styles/create-post.css';
 
 export default function CreatePostPage() {
   const navigate = useNavigate();
+  // U4: links from a community or discussion page preselect them, e.g. /posts/new?community=<id>&discussion=<id>
+  const [searchParams] = useSearchParams();
+  const requestedCommunity = searchParams.get('community') || '';
+  const requestedDiscussion = searchParams.get('discussion') || '';
+  const [preselectNotice, setPreselectNotice] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [communityId, setCommunityId] = useState('');
@@ -33,6 +38,7 @@ export default function CreatePostPage() {
           return;
         }
         setDiscussions(data);
+        preselect(data);
       } catch (error) {
         if (!controller.signal.aborted) {
           setLoadError(error.response?.status === 404
@@ -44,9 +50,31 @@ export default function CreatePostPage() {
       }
     }
 
+    // Only a community or discussion the user can post in is preselected; anything else is left for the user to pick
+    function preselect(list) {
+      if (!requestedCommunity && !requestedDiscussion) return;
+      const discussion = list.find((item) => item.id === requestedDiscussion);
+      const communityId = discussion?.community.id
+        || list.find((item) => item.community.id === requestedCommunity)?.community.id || '';
+      if (discussion && (!requestedCommunity || requestedCommunity === communityId)) {
+        setCommunityId(communityId);
+        setDiscussionId(discussion.id);
+      } else if (communityId) {
+        setCommunityId(communityId);
+        if (requestedDiscussion) setPreselectNotice('That discussion is not available. Select a discussion from the list.');
+      } else {
+        setPreselectNotice('You can only post in communities you have joined. Join the community first, then try again.');
+      }
+    }
+
     void loadDiscussions();
     return () => controller.abort();
-  }, []);
+  }, [requestedCommunity, requestedDiscussion]);
+
+  // Where Cancel (and a successful publish) returns to: the page the form was opened from
+  const returnTo = requestedDiscussion
+    ? `/discussions/${encodeURIComponent(requestedDiscussion)}`
+    : requestedCommunity ? `/communities/${encodeURIComponent(requestedCommunity)}` : '/home';
 
   const communities = [...new Map(discussions.map(({ community }) => [community.id, community])).values()];
   const choices = discussions.filter((discussion) => discussion.community.id === communityId);
@@ -73,10 +101,15 @@ export default function CreatePostPage() {
         setPublishError('The server did not confirm publication.');
         return;
       }
-      // U4: opening the community reloads its Posts panel after publication.
-      navigate(`/communities/${encodeURIComponent(selected.community.id)}`, {
-        state: { publishedCommunityId: selected.community.id },
-      });
+      // Opened from a discussion: go back there to see the new post.
+      // Otherwise open the community, which reloads its Posts panel (U4).
+      if (requestedDiscussion === selected.id) {
+        navigate(`/discussions/${encodeURIComponent(selected.id)}`, { state: { notice: 'Post published.' } });
+      } else {
+        navigate(`/communities/${encodeURIComponent(selected.community.id)}`, {
+          state: { publishedCommunityId: selected.community.id },
+        });
+      }
     } catch (error) {
       setPublishError(errorMessage(error, 'Could not publish the post.'));
     } finally {
@@ -95,6 +128,7 @@ export default function CreatePostPage() {
             <Link to="/discussions">Browse discussions</Link>
           </div>
         )}
+        {preselectNotice && !loadError && <p className="alert alert-warn" role="status">{preselectNotice}</p>}
         {publishError && <p className="alert alert-error" role="alert">{publishError}</p>}
 
         <form className="form" onSubmit={publish}>
@@ -140,7 +174,7 @@ export default function CreatePostPage() {
               {publishing ? 'Publishing…' : 'Publish'}
             </button>
             <button type="button" className="btn btn-ghost" disabled={publishing}
-              onClick={() => navigate('/home')}>Cancel</button>
+              onClick={() => navigate(returnTo)}>Cancel</button>
           </div>
         </form>
       </section>

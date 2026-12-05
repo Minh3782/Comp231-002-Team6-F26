@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api, { errorMessage } from '../api';
+import { formatDateTime } from '../format';
 import '../styles/discussions.css';
 
-const formatDate = (value) =>
-  value ? new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
 
 export default function DiscussionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -229,7 +228,7 @@ export default function DiscussionsPage() {
                 <p className="muted discussion-excerpt">{discussion.content}</p>
                 <p className="discussion-meta">
                   {discussion.creator?.name || 'Unknown member'}
-                  {discussion.createdAt && <> &middot; {formatDate(discussion.createdAt)}</>}
+                  {discussion.createdAt && <> &middot; <time dateTime={discussion.createdAt}>{formatDateTime(discussion.createdAt)}</time></>}
                 </p>
               </article>
             ))}
