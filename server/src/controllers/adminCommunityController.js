@@ -1,7 +1,11 @@
 import mongoose from 'mongoose';
+import Comment from '../models/Comment.js';
+import CommentVote from '../models/CommentVote.js';
 import Community from '../models/Community.js';
 import Discussion from '../models/Discussion.js';
 import Membership from '../models/Membership.js';
+import Post from '../models/Post.js';
+import Report from '../models/Report.js';
 import User from '../models/User.js';
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
@@ -68,18 +72,24 @@ export async function assignModerator(req, res) {
   res.json(communityView(community));
 }
 
+// A1: deleting a community also deletes everything inside it (memberships, discussions, posts,
+// comments, votes and reports), so nothing is left pointing at a community that no longer exists.
+// The community itself goes last: if a step fails half way, the admin can simply press Delete again.
 export async function deleteCommunity(req, res) {
   const { communityId } = req.params;
   validateId(communityId, 'community');
+  if (!(await Community.exists({ _id: communityId }))) throw httpError(404, 'Community not found.');
 
-  const [membership, discussion] = await Promise.all([
-    Membership.exists({ community: communityId }),
-    Discussion.exists({ community: communityId }),
-  ]);
-  if (membership || discussion) {
-    if (!(await Community.exists({ _id: communityId }))) throw httpError(404, 'Community not found.');
-    throw httpError(409, 'This community has memberships or discussions and cannot be deleted.');
-  }
+  const discussionIds = await Discussion.find({ community: communityId }).distinct('_id');
+  const postIds = await Post.find({ discussion: { $in: discussionIds } }).distinct('_id');
+  const commentIds = await Comment.find({ post: { $in: postIds } }).distinct('_id');
+
+  await CommentVote.deleteMany({ comment: { $in: commentIds } });
+  await Report.deleteMany({ $or: [{ community: communityId }, { comment: { $in: commentIds } }] });
+  await Comment.deleteMany({ _id: { $in: commentIds } });
+  await Post.deleteMany({ _id: { $in: postIds } });
+  await Discussion.deleteMany({ _id: { $in: discussionIds } });
+  await Membership.deleteMany({ community: communityId });
 
   const { deletedCount } = await Community.deleteOne({ _id: communityId });
   if (!deletedCount) throw httpError(404, 'Community not found.');
