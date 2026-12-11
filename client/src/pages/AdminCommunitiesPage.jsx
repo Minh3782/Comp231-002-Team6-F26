@@ -76,7 +76,12 @@ export default function AdminCommunitiesPage() {
     }, 'Moderator assigned.');
   }
 
-  function deleteCommunity(id) {
+  function deleteCommunity(community) {
+    const ok = window.confirm(
+      `Delete "${community.name}"?\n\nThis also permanently deletes its members, discussions, posts, comments and reports. This cannot be undone.`,
+    );
+    if (!ok) return;
+    const id = community.id;
     void save(async () => {
       await api.delete(`/admin/communities/${id}`);
       setCommunities((list) => list.filter((item) => item.id !== id));
@@ -113,7 +118,7 @@ export default function AdminCommunitiesPage() {
                       <td>{community.moderators.map((moderator) => moderator.name).join(', ') || '(none)'}</td>
                       <td>
                         <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
-                          aria-label={`Delete ${community.name}`} onClick={() => deleteCommunity(community.id)}>
+                          aria-label={`Delete ${community.name}`} onClick={() => deleteCommunity(community)}>
                           Delete
                         </button>
                       </td>
